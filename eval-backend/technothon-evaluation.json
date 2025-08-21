@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "technothon-evaluation",
+  "private_key_id": "99105ccc0c3742f2c3ebe6319186e34171b9c120",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDkp8X++JrG2i51\nNrN4UKB+cdQUfMFeoVwI4Kgkm94ywCw3YDUB7/DAjJ/B37e9ZZT+T1Dz2B4qoSLW\nB1sYhZpOjE72PD8IdIqbUEqJtXaT6PxYkkqIB+ntCWV68NaNPJqqW4HtiVA5NUNq\nkpTI8oMQ+T5lqg8rRC1WsiLkeyA/THemhQBFtqq7jiJV8dRdAA7U5c9KQLSI6V3y\nX5Kt5rPltTkeBTKCDU2xvMtbTG9V+JmQntyj3OAEFSWqlrbuJI5KCoXN7IbI0p+p\nXzwhoEUGA1BhsmasykHPPlwqd2q2PAA80HcWDXitV4cd5itPamrbqN51Zush6FFt\n+8vZz5M/AgMBAAECggEADeWmh9nLP7+9/XDEKqatLSeKQ26BAC6KyJ1YNYAQWqxJ\nuQSMuYqVlYEBKrLdWNJbjQimu733DhHkwKEKJ9eNlS2Q6lqnXW0GiZcGg2Uh3lkq\n5nqJs3KBBLTtU9y0ZY7OkFZnHgKaUMfMdPs7YL/gjb+1oPnbhH6BykL3EkTrelKe\n2UoyzIPDb2WD7xg8Bk0ucYfCbx+DlGK51ZLviEWDOIvdEU6dUGwbyCKp2E5L5kqt\nrGDT3hss1Shro4TmaHHBT//VJMtpJFHHqvyqCFJqFxy6uDj1LvIIWwjz7H3cvzkh\nBgXHYNl2IySc78/yCaqDJvcAcXcBAIUKL9w/E3bK7QKBgQD8hl7Q+XxX3Uf1vRtV\nqXFFCveaNLFtExEKvicm2XWFMcOm63+KJe2IxSlqGsCiVAp4Zk764gXOTlj02Y9c\ntgwwQlEXqsRrfnOFewpE5/NNVwR7fGJNpQvGTZ1sjou6eKlJlmxRJXq7xBzcSlCl\n7mlBEc/98sBsHrHpnQXNfCQhCwKBgQDnzU/sN8OvAtjh6Fyb6PbIlg/YMxLp2Jvt\nxBKPH1iyJJf4gUYbmC3aT33Rg2DYHuPGBq9JSlvKqK7CsWT6TjGZL3zbWJrSoPAp\nWmOusmv+5s30Ow9JfFaXX70A3oeB8FlxfvPaRkGLM6ug05d1cYIUfrc/flj/sPRP\nvh+MbtafHQKBgQDHyV92ogv4T//Ase7QZRBSeYzPmeTN0Qnon+zF1cIesPKEO0la\neQtm6+YKJkRFqYvnGbpezzecs2u5u+6qgPU/sRgLS3W/PfoTnvbO8VwS0kefkxcL\nKwsXxwxHeLefvhrhN3tW7/ocV9olhz4rKWZorrkJx2bpo5dKpoqSuiazZQKBgQC9\nf/pLqZb/FzvJC1XSW9SMTSls3OwkYmGvMjDd8olnMUVP8hcnbfRmWcAJLPdaF36s\nIEDikLiT5+ze23kqrAweKFVRWJFRiiJsHCoL4m8pdvR+Kl4n/E8p9ymjcUikcKIe\nh+PA2NiyfS5dDz3t1Dq8mI8kiB0oAzjnjA1smBw6/QKBgHihVlsREskmDlcI8YV0\nHTSh8QpzEZlrl/QTApCiyeVXXcJZYb81/eFj51PJD5sxW2oasmfaR9XvRsxmLcSR\nGIAztKBCaws1qTJbHS3zt5tAagK7DqoxEWDxElkBmgvOPNxIdA5bgRTO1k7nBIeP\nmvvixJDWLFaR3LQFkUvDXSKQ\n-----END PRIVATE KEY-----\n",
+  "client_email": "technothon-eval@technothon-evaluation.iam.gserviceaccount.com",
+  "client_id": "116436987238350101502",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/technothon-eval%40technothon-evaluation.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

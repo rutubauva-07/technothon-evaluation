@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Technothon 2026 Evaluation Portal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://apis.google.com/js/api.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #FBE9D0;
+      color: #0A2239;
+    }
+    .header {
+      background-color: #0068B5;
+      color: #FFFFFF;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .header .logo {
+      width: 50px;
+    }
+    .header h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+    }
+    #user-info {
+      margin-left: auto;
+      padding: 0.5rem;
+    }
+    .container {
+      display: flex;
+      min-height: calc(100vh - 70px);
+    }
+    .sidebar {
+      width: 250px;
+      background-color: #FFFFFF;
+      padding: 1rem;
+    }
+    .sidebar a {
+      display: block;
+      padding: 0.5rem;
+      color: #0068B5;
+      text-decoration: none;
+    }
+    .sidebar a:hover {
+      background-color: #FFC20E;
+      color: #0A2239;
+    }
+    main {
+      flex: 1;
+      padding: 2rem;
+    }
+    h2, h3 {
+      font-family: 'Orbitron', sans-serif;
+      color: #0068B5;
+      margin-bottom: 1rem;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 600px;
+    }
+    input, textarea, select, button {
+      padding: 0.5rem;
+      border: 1px solid #0A2239;
+      border-radius: 4px;
+    }
+    textarea {
+      min-height: 100px;
+    }
+    button {
+      background-color: #FFC20E;
+      color: #0A2239;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #FF6A00;
+    }
+    button:disabled {
+      background-color: #cccccc;
+      cursor: not-allowed;
+    }
+    iframe, video {
+      width: 100%;
+      max-width: 600px;
+      height: 400px;
+      margin-bottom: 1rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    th, td {
+      border: 1px solid #0A2239;
+      padding: 0.5rem;
+      text-align: left;
+    }
+    .error {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <img src="assets/logo.png" alt="Technothon Logo" class="logo">
+    <h1>Technothon 2026</h1>
+    <div id="user-info"></div>
+  </header>
+  <div class="container">
+    <nav id="sidebar" class="sidebar"></nav>
+    <main id="content">
+      <div id="login">
+        <label>Select User:</label>
+        <select id="user-select" onchange="selectUser()">
+          <option value="">Select a user</option>
+        </select>
+      </div>
+      <div id="dashboard" style="display:none"></div>
+      <div id="judge-form" style="display:none"></div>
+      <div id="mentor-form" style="display:none"></div>
+      <div id="admin-users" style="display:none"></div>
+      <div id="admin-teams" style="display:none"></div>
+      <div id="admin-allocations" style="display:none"></div>
+      <div id="admin-parameters" style="display:none"></div>
+      <div id="admin-rounds" style="display:none"></div>
+      <div id="admin-analytics" style="display:none"></div>
+      <div id="admin-consolidated" style="display:none"></div>
+    </main>
+  </div>
+  <script>
+    let user = null;
+    let gapiInited = false;
+    const API_KEY = 'AIzaSyD1zPlV1T4TOhcdIDZmkHpQjs73KCRK5zQ';
+    const SPREADSHEET_ID = '1kBj3ntZW0douQqqTvbZ-lpgkJt3jv9WvqfD9GLEUA7E';
+    const BACKEND_URL = 'http://localhost:3000';
+
+    async function initGapi() {
+      if (!API_KEY) throw new Error('Missing GOOGLE_API_KEY');
+      if (!SPREADSHEET_ID) throw new Error('Missing SPREADSHEET_ID');
+      if (typeof gapi === 'undefined') {
+        throw new Error('Google API script not loaded. Check network or ad-blocker.');
+      }
+      return new Promise((resolve, reject) => {
+        gapi.load('client', async () => {
+          try {
+            await gapi.client.init({
+              apiKey: API_KEY,
+              discoveryDocs: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
+            });
+            gapiInited = true;
+            console.log('Google API initialized successfully');
+            resolve();
+          } catch (e) {
+            const errorMsg = e.error ? `${e.error.code}: ${e.error.message}` : 'Unknown error during API initialization';
+            console.error('Failed to initialize Google API:', errorMsg, e);
+            reject(new Error(errorMsg));
+          }
+        });
+      });
+    }
+
+    async function getSheetData(range) {
+      if (!gapiInited) await initGapi();
+      try {
+        const res = await gapi.client.sheets.spreadsheets.values.get({
+          spreadsheetId: SPREADSHEET_ID,
+          range,
+        });
+        console.log(`Fetched data from ${range}:`, res.result.values);
+        return res.result.values || [];
+      } catch (e) {
+        const errorMsg = e.result?.error 
+          ? `${e.result.error.code}: ${e.result.error.message}. Ensure the spreadsheet (ID: ${SPREADSHEET_ID}) is shared with 'Anyone with the link' as Viewer.`
+          : `Unknown error fetching ${range}`;
+        console.error(`Error fetching sheet data from ${range}:`, errorMsg, e);
+        throw new Error(errorMsg);
+      }
+    }
+
+    async function appendRow(tab, values) {
+      try {
+        const res = await fetch(`${BACKEND_URL}/append`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ spreadsheetId: SPREADSHEET_ID, range: `${tab}!A:A`, values: [values] }),
+        });
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.message || 'Failed to append row');
+        }
+        console.log(`Appended row to ${tab}:`, values);
+      } catch (e) {
+        const errorMsg = e.message || `Unknown error appending to ${tab}. Ensure the backend is running and the service account has Editor access to the spreadsheet (ID: ${SPREADSHEET_ID}).`;
+        console.error(`Error appending row to ${tab}:`, errorMsg, e);
+        throw new Error(errorMsg);
+      }
+    }
+
+    async function updateCell(range, value) {
+      try {
+        const res = await fetch(`${BACKEND_URL}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ spreadsheetId: SPREADSHEET_ID, range, values: [[value]] }),
+        });
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.message || 'Failed to update cell');
+        }
+        console.log(`Updated cell ${range}:`, value);
+      } catch (e) {
+        const errorMsg = e.message || `Unknown error updating ${range}. Ensure the backend is running and the service account has Editor access to the spreadsheet (ID: ${SPREADSHEET_ID}).`;
+        console.error(`Error updating cell ${range}:`, errorMsg, e);
+        throw new Error(errorMsg);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof gapi === 'undefined') {
+        console.error('Google API script not loaded. Retrying in 1s...');
+        setTimeout(loadUserSelect, 1000);
+      } else {
+        loadUserSelect();
+      }
+    });
+
+    async function loadUserSelect() {
+      const select = document.getElementById('user-select');
+      select.innerHTML = '<option value="">Select a user</option>';
+      try {
+        if (typeof gapi === 'undefined') {
+          throw new Error('Google API script not loaded. Check network or ad-blocker.');
+        }
+        await initGapi();
+        const users = await getSheetData('Users!A:B');
+        if (users.length <= 1) {
+          select.innerHTML += '<option value="" disabled>No users available</option>';
+          return;
+        }
+        users.slice(1).forEach(user => {
+          if (user[0] && user[1]) {
+            select.innerHTML += `<option value="${user[0]}|${user[1]}">${user[0]} (${user[1]})</option>`;
+          }
+        });
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        console.error('Failed to load users:', errorMsg, e);
+        select.innerHTML += `<option value="" disabled>Error loading users: ${errorMsg}</option>`;
+      }
+    }
+
+    function selectUser() {
+      const select = document.getElementById('user-select');
+      if (!select.value) {
+        user = null;
+        document.getElementById('user-info').innerText = '';
+        showSection('login');
+        return;
+      }
+      const [email, role] = select.value.split('|');
+      user = { email, role };
+      document.getElementById('user-info').innerText = `${email} (${role})`;
+      document.getElementById('login').style.display = 'none';
+      showSection('dashboard');
+      loadDashboard();
+    }
+
+    function showSection(sectionId) {
+      document.querySelectorAll('main > div').forEach(div => {
+        div.style.display = div.id === sectionId ? 'block' : 'none';
+      });
+      updateSidebar(sectionId);
+      window.history.pushState({}, '', `/${sectionId}`);
+    }
+
+    function updateSidebar(sectionId) {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.innerHTML = '';
+      if (!user) return;
+      if (user.role === 'admin') {
+        sidebar.innerHTML = `
+          <a href="/admin-users" onclick="showSection('admin-users');loadAdminUsers();return false;">Users</a>
+          <a href="/admin-teams" onclick="showSection('admin-teams');loadAdminTeams();return false;">Teams</a>
+          <a href="/admin-allocations" onclick="showSection('admin-allocations');loadAdminAllocations();return false;">Allocations</a>
+          <a href="/admin-parameters" onclick="showSection('admin-parameters');loadAdminParameters();return false;">Parameters</a>
+          <a href="/admin-rounds" onclick="showSection('admin-rounds');loadAdminRounds();return false;">Rounds</a>
+          <a href="/admin-analytics" onclick="showSection('admin-analytics');loadAdminAnalytics();return false;">Analytics</a>
+          <a href="/admin-consolidated" onclick="showSection('admin-consolidated');loadAdminConsolidated();return false;">Consolidated</a>
+          <a href="/dashboard" onclick="showSection('dashboard');loadDashboard();return false;">Dashboard</a>
+        `;
+      } else if (user.role === 'judge') {
+        sidebar.innerHTML = `<a href="/dashboard" onclick="showSection('dashboard');loadDashboard();return false;">Dashboard</a>`;
+      }
+    }
+
+    async function loadDashboard() {
+      if (!user) return;
+      const content = document.getElementById('dashboard');
+      content.innerHTML = '<h2>Dashboard</h2>';
+      if (user.role === 'admin') {
+        content.innerHTML += '<p>Navigate via sidebar to manage users, teams, allocations, parameters, rounds, analytics, or consolidated scores.</p>';
+        return;
+      }
+
+      try {
+        const rounds = await getSheetData('RoundStatus!A:B');
+        console.log('RoundStatus data:', rounds);
+        localStorage.setItem('rounds', JSON.stringify(rounds));
+        const openRounds = rounds.length > 1 ? rounds.slice(1).filter(row => row[1]?.toLowerCase() === 'open').map(row => row[0]) : [];
+        console.log('Open rounds:', openRounds);
+        if (openRounds.length === 0) {
+          content.innerHTML += '<p>No open rounds available. Please check the RoundStatus tab to ensure at least one round is marked "open".</p>';
+          return;
+        }
+        const allocations = await getSheetData('Allocations!A:E');
+        console.log('Allocations data:', allocations);
+        localStorage.setItem('allocations', JSON.stringify(allocations));
+        const teams = await getSheetData('Teams!A:G');
+        console.log('Teams data:', teams);
+        localStorage.setItem('teams', JSON.stringify(teams));
+        const evaluations = await getSheetData('Evaluations!A:M');
+        console.log('Evaluations data:', evaluations);
+        localStorage.setItem('evaluations', JSON.stringify(evaluations));
+        const mentoringLogs = await getSheetData('MentoringLogs!A:F');
+        console.log('MentoringLogs data:', mentoringLogs);
+        localStorage.setItem('mentoringLogs', JSON.stringify(mentoringLogs));
+
+        const assignedPS = allocations.length > 1 
+          ? allocations.slice(1).filter(row => row[2]?.toLowerCase().includes(user.email.toLowerCase()))
+            .map(row => ({
+              round: row[0],
+              ps: row[1],
+              team_ids: row[3] ? row[3].split(',').map(id => id.trim()).filter(id => id) : [],
+              role_type: row[4] || ''
+            }))
+          : [];
+        console.log('Assigned PS for judge:', assignedPS);
+
+        let evaluationHtml = '';
+        let mentoringHtml = '';
+        for (const asp of assignedPS) {
+          if (!openRounds.includes(asp.round) || asp.round === 'Mentoring Round') {
+            console.log(`Skipping allocation: Round=${asp.round}, PS=${asp.ps}, Not open or Mentoring Round`);
+            continue;
+          }
+          const psTeams = teams.length > 1 
+            ? teams.slice(1).filter(row => asp.team_ids.includes(row[0]?.toString()) && row[6]?.toLowerCase() === 'active')
+            : [];
+          console.log(`Teams for Round=${asp.round}, PS=${asp.ps}:`, psTeams);
+          if (psTeams.length === 0) {
+            console.log(`No active teams found for Round=${asp.round}, PS=${asp.ps}`);
+            continue;
+          }
+
+          // Evaluation Section (for Judge or Judge + Mentor)
+          if (['Judge', 'Judge + Mentor'].includes(asp.role_type)) {
+            evaluationHtml += `
+              <h3>${asp.round} - ${asp.ps} (Evaluation)</h3>
+              <table>
+                <tr><th>Team Name</th><th>Action</th></tr>
+            `;
+            for (const team of psTeams) {
+              const teamId = team[0];
+              const isEvaluated = evaluations.length > 1 && evaluations.slice(1).some(evalRow => 
+                evalRow[0] === asp.round && 
+                evalRow[2]?.toString() === teamId && 
+                evalRow[3]?.toLowerCase() === user.email.toLowerCase()
+              );
+              evaluationHtml += `
+                <tr>
+                  <td>${team[1]}</td>
+                  <td>
+                    <button onclick="showEvaluation('${asp.round}', '${teamId}', '${asp.ps}')" ${isEvaluated ? 'disabled' : ''}>
+                      ${isEvaluated ? 'Completed' : 'Evaluate Now'}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }
+            evaluationHtml += '</table>';
+          }
+
+          // Mentoring Section (for Mentor or Judge + Mentor)
+          if (['Mentor', 'Judge + Mentor'].includes(asp.role_type)) {
+            mentoringHtml += `
+              <h3>${asp.round} - ${asp.ps} (Mentoring)</h3>
+              <table>
+                <tr><th>Team Name</th><th>Action</th></tr>
+            `;
+            for (const team of psTeams) {
+              const teamId = team[0];
+              const isMentored = mentoringLogs.length > 1 && mentoringLogs.slice(1).some(logRow => 
+                logRow[0]?.toString() === teamId && 
+                logRow[2]?.toLowerCase() === user.email.toLowerCase()
+              );
+              mentoringHtml += `
+                <tr>
+                  <td>${team[1]}</td>
+                  <td>
+                    <button onclick="showMentoring('${teamId}', '${asp.ps}')" ${isMentored ? 'disabled' : ''}>
+                      ${isMentored ? 'Completed' : 'Mentor Now'}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }
+            mentoringHtml += '</table>';
+          }
+        }
+        content.innerHTML += (evaluationHtml || mentoringHtml) 
+          ? `${evaluationHtml}${mentoringHtml}`
+          : '<p>No teams assigned for evaluation or mentoring in open rounds. Please check allocations or contact an admin.</p>';
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load dashboard: ${errorMsg}</p>`;
+        console.error('Dashboard error details:', e);
+      }
+    }
+
+    async function showEvaluation(round, teamId, psId) {
+      if (!user || user.role !== 'judge' || round === 'Mentoring Round') {
+        alert('Access denied');
+        return;
+      }
+      showSection('judge-form');
+      const content = document.getElementById('judge-form');
+      const teams = JSON.parse(localStorage.getItem('teams') || '[]');
+      const team = teams.length > 1 ? teams.slice(1).find(row => row[0]?.toString() === teamId) : null;
+      if (!team) {
+        content.innerHTML = '<p class="error">Team not found.</p>';
+        return;
+      }
+
+      content.innerHTML = `
+        <h2>${team[1]}</h2>
+        <p><strong>Problem Statement:</strong> ${team[2]}</p>
+        ${team[3] ? `<iframe src="${team[3]}" class="embed"></iframe>` : '<p>No PPT available</p>'}
+        ${team[4] ? `<iframe src="${team[4]}" class="embed"></iframe>` : '<p>No video available</p>'}
+      `;
+
+      try {
+        const params = await getSheetData('Parameters!A:G');
+        localStorage.setItem('params', JSON.stringify(params));
+        const roundParams = params.length > 1 ? params.slice(1).find(row => row[0] === round)?.slice(1).filter(Boolean) || [] : [];
+        if (roundParams.length === 0) {
+          content.innerHTML += '<p class="error">Parameters not set for this round.</p>';
+          return;
+        }
+        let formHtml = `<form onsubmit="submitEvaluation(event, '${round}', '${psId}', '${teamId}')">`;
+        roundParams.forEach(param => {
+          formHtml += `
+            <label>${param} (1-10):</label>
+            <input type="number" name="${param}" min="1" max="10" required>
+          `;
+        });
+        formHtml += `
+          <label>Remarks (Optional):</label>
+          <textarea name="remarks"></textarea>
+          <button type="submit">Submit (No Edits)</button>
+        </form>`;
+        content.innerHTML += formHtml;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load parameters: ${errorMsg}</p>`;
+        console.error('Evaluation form error details:', e);
+      }
+    }
+
+    async function submitEvaluation(event, round, psId, teamId) {
+      event.preventDefault();
+      const form = event.target;
+      const params = JSON.parse(localStorage.getItem('params') || '[]');
+      const roundParams = params.length > 1 ? params.slice(1).find(row => row[0] === round)?.slice(1).filter(Boolean) || [] : [];
+      if (roundParams.length === 0) {
+        alert('No parameters defined for this round');
+        return;
+      }
+      const scores = roundParams.map(p => parseInt(form[p].value));
+      if (scores.some(s => isNaN(s) || s < 1 || s > 10)) {
+        alert('All scores must be between 1 and 10');
+        return;
+      }
+      try {
+        const paddedScores = Array(6).fill('');
+        scores.forEach((score, i) => paddedScores[i] = score.toString());
+        const total = scores.reduce((sum, s) => sum + s, 0);
+        const row = [round, psId, teamId, user.email, ...paddedScores, total.toString(), form.remarks.value || '', new Date().toISOString()];
+        console.log('Submitting evaluation:', row);
+        await appendRow('Evaluations', row);
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'submit_evaluation', `Round: ${round}, PS: ${psId}, Team: ${teamId}`]);
+        localStorage.removeItem('evaluations');
+        showSection('dashboard');
+        loadDashboard();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to submit evaluation: ${errorMsg}`);
+        console.error('Evaluation submission error details:', e);
+      }
+    }
+
+    async function showMentoring(teamId, psId) {
+      if (!user || user.role !== 'judge') {
+        alert('Access denied');
+        return;
+      }
+      showSection('mentor-form');
+      const content = document.getElementById('mentor-form');
+      const teams = JSON.parse(localStorage.getItem('teams') || '[]');
+      const team = teams.length > 1 ? teams.slice(1).find(row => row[0]?.toString() === teamId) : null;
+      if (!team) {
+        content.innerHTML = '<p class="error">Team not found.</p>';
+        return;
+      }
+
+      content.innerHTML = `
+        <h2>${team[1]}</h2>
+        <p><strong>Problem Statement:</strong> ${team[2]}</p>
+        ${team[3] ? `<iframe src="${team[3]}" class="embed"></iframe>` : '<p>No PPT available</p>'}
+        ${team[4] ? `<iframe src="${team[4]}" class="embed"></iframe>` : '<p>No video available</p>'}
+        <form onsubmit="submitMentoring(event, '${teamId}', '${psId}')">
+          <label>Param 1 (Optional):</label>
+          <textarea name="param1"></textarea>
+          <label>Param 2 (Optional):</label>
+          <textarea name="param2"></textarea>
+          <label>Param 3 (Optional):</label>
+          <textarea name="param3"></textarea>
+          <button type="submit">Submit (No Edits)</button>
+        </form>
+      `;
+    }
+
+    async function submitMentoring(event, teamId, psId) {
+      event.preventDefault();
+      const form = event.target;
+      try {
+        const row = [
+          teamId,
+          psId,
+          user.email,
+          form.param1.value || '',
+          form.param2.value || '',
+          new Date().toISOString()
+        ];
+        console.log('Submitting mentoring log:', row);
+        await appendRow('MentoringLogs', row);
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'submit_mentoring', `PS: ${psId}, Team: ${teamId}`]);
+        localStorage.removeItem('mentoringLogs');
+        showSection('dashboard');
+        loadDashboard();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to submit mentoring log: ${errorMsg}`);
+        console.error('Mentoring submission error details:', e);
+      }
+    }
+
+    async function loadAdminUsers() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-users');
+      const content = document.getElementById('admin-users');
+      try {
+        const users = await getSheetData('Users!A:B');
+        let html = '<h2>Manage Users</h2><table><tr><th>Email</th><th>Role</th><th>Action</th></tr>';
+        if (users.length <= 1) {
+          html += '<tr><td colspan="3">No users available</td></tr>';
+        } else {
+          users.slice(1).forEach((row, i) => {
+            if (row[0] && row[1]) {
+              html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td><button onclick="deleteUser(${i + 2}, '${row[0]}')">Delete</button></td></tr>`;
+            }
+          });
+        }
+        html += '</table>';
+        html += `
+          <form onsubmit="addUser(event)">
+            <input name="email" placeholder="Email" type="email" required>
+            <select name="role" required>
+              <option value="admin">Admin</option>
+              <option value="judge">Judge</option>
+            </select>
+            <button type="submit">Add</button>
+          </form>
+        `;
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load users: ${errorMsg}</p>`;
+        console.error('Users error details:', e);
+      }
+    }
+
+    async function addUser(event) {
+      event.preventDefault();
+      const form = event.target;
+      const email = form.email.value.toLowerCase();
+      const role = form.role.value;
+      try {
+        const users = await getSheetData('Users!A:B');
+        if (users.slice(1).some(row => row[0]?.toLowerCase() === email)) {
+          alert('Email already exists');
+          return;
+        }
+        await appendRow('Users', [email, role]);
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'add_user', email]);
+        loadAdminUsers();
+        loadUserSelect();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to add user: ${errorMsg}`);
+        console.error('Add user error details:', e);
+      }
+    }
+
+    async function deleteUser(rowIndex, email) {
+      if (email === user.email) {
+        alert('Cannot delete current user');
+        return;
+      }
+      try {
+        await updateCell(`Users!A${rowIndex}:B${rowIndex}`, '');
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'delete_user', email]);
+        loadAdminUsers();
+        loadUserSelect();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to delete user: ${errorMsg}`);
+        console.error('Delete user error details:', e);
+      }
+    }
+
+    async function loadAdminTeams() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-teams');
+      const content = document.getElementById('admin-teams');
+      try {
+        const teams = await getSheetData('Teams!A:G');
+        localStorage.setItem('teams', JSON.stringify(teams));
+        let html = '<h2>Manage Teams</h2><table><tr><th>ID</th><th>Name</th><th>PS</th><th>PPT</th><th>Video</th><th>Status</th><th>Eliminated After</th><th>Action</th></tr>';
+        if (teams.length <= 1) {
+          html += '<tr><td colspan="8">No teams available</td></tr>';
+        } else {
+          teams.slice(1).forEach((row, i) => {
+            html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3] || '-'}</td><td>${row[4] || '-'}</td><td>${row[6]}</td><td>${row[5] || '-'}</td>
+              <td><button onclick="setElimination('${row[0]}', ${i + 2}, '${row[6]}')">${row[6] === 'active' ? 'Eliminate' : 'Restore'}</button></td></tr>`;
+          });
+        }
+        html += '</table>';
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load teams: ${errorMsg}</p>`;
+        console.error('Teams error details:', e);
+      }
+    }
+
+    async function setElimination(teamId, rowIndex, currentStatus) {
+      try {
+        const rounds = await getSheetData('RoundStatus!A:B');
+        const openRound = rounds.length > 1 ? rounds.slice(1).find(row => row[1] === 'open')?.[0] || '' : '';
+        const status = currentStatus === 'active' ? 'eliminated' : 'active';
+        const elimRound = status === 'eliminated' ? openRound : '';
+        await updateCell(`Teams!F${rowIndex}`, elimRound);
+        await updateCell(`Teams!G${rowIndex}`, status);
+        await appendRow('Audit', [new Date().toISOString(), user.email, `set_elimination_${status}`, `Team: ${teamId}`]);
+        localStorage.removeItem('teams');
+        loadAdminTeams();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to update team status: ${errorMsg}`);
+        console.error('Elimination error details:', e);
+      }
+    }
+
+    async function loadAdminAllocations() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-allocations');
+      const content = document.getElementById('admin-allocations');
+      try {
+        const allocations = await getSheetData('Allocations!A:E');
+        localStorage.setItem('allocations', JSON.stringify(allocations));
+        const rounds = await getSheetData('RoundStatus!A:A');
+        const teams = await getSheetData('Teams!A:C');
+        const users = await getSheetData('Users!A:B');
+        let html = '<h2>Manage Allocations</h2><table><tr><th>Round</th><th>PS</th><th>Emails</th><th>Team IDs</th><th>Role Type</th><th>Action</th></tr>';
+        if (allocations.length <= 1) {
+          html += '<tr><td colspan="6">No allocations available</td></tr>';
+        } else {
+          allocations.slice(1).forEach((row, i) => {
+            html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3] || '-'}</td><td>${row[4] || '-'}</td><td><button onclick="deleteAllocation(${i + 2}, '${row[0]}', '${row[1]}')">Delete</button></td></tr>`;
+          });
+        }
+        html += '</table>';
+        html += `
+          <form onsubmit="addAllocation(event)">
+            <select name="round" required>
+              <option value="">Select Round</option>
+              ${rounds.length > 1 ? rounds.slice(1).filter(row => row[0] !== 'Mentoring Round').map(row => `<option value="${row[0]}">${row[0]}</option>`).join('') : ''}
+            </select>
+            <select name="ps" required onchange="loadUnallocatedTeams(this)">
+              <option value="">Select Problem Statement</option>
+              ${teams.length > 1 ? [...new Set(teams.slice(1).map(row => row[2]))].map(ps => `<option value="${ps}">${ps}</option>`).join('') : ''}
+            </select>
+            <select name="emails" multiple required>
+              ${users.length > 1 ? users.slice(1).filter(row => row[1] === 'judge').map(row => `<option value="${row[0]}">${row[0]}</option>`).join('') : ''}
+            </select>
+            <select name="teams" multiple required>
+              <option value="" disabled>Select a Problem Statement first</option>
+            </select>
+            <select name="role_type" required>
+              <option value="">Select Role Type</option>
+              <option value="Judge">Judge</option>
+              <option value="Mentor">Mentor</option>
+              <option value="Judge + Mentor">Judge + Mentor</option>
+            </select>
+            <button type="submit">Add</button>
+          </form>
+        `;
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load allocations: ${errorMsg}</p>`;
+        console.error('Allocations error details:', e);
+      }
+    }
+
+    async function loadUnallocatedTeams(select) {
+      const ps = select.value;
+      const teamsSelect = select.form.teams;
+      teamsSelect.innerHTML = '<option value="" disabled>Loading...</option>';
+      try {
+        const teams = await getSheetData('Teams!A:G');
+        const allocations = await getSheetData('Allocations!A:E');
+        console.log('Teams data:', teams);
+        console.log('Allocations data:', allocations);
+        const allocatedTeamIds = allocations.length > 1 
+          ? allocations.slice(1)
+            .filter(row => row[1] === ps && row[3])
+            .flatMap(row => row[3].split(',').map(id => id.trim()))
+            .filter(id => id) 
+          : [];
+        console.log('Allocated Team IDs for PS', ps, ':', allocatedTeamIds);
+        const unallocatedTeams = teams.length > 1 
+          ? teams.slice(1)
+            .filter(row => {
+              const isMatch = row[2] === ps && row[6] === 'active' && !allocatedTeamIds.includes(row[0]?.toString());
+              console.log(`Team ${row[0]}: PS=${row[2]}, Status=${row[6]}, Allocated=${allocatedTeamIds.includes(row[0]?.toString())}, Include=${isMatch}`);
+              return isMatch;
+            })
+            .map(row => ({ id: row[0], name: row[1] }))
+          : [];
+        console.log('Unallocated Teams:', unallocatedTeams);
+        teamsSelect.innerHTML = unallocatedTeams.length
+          ? unallocatedTeams.map(team => `<option value="${team.id}">${team.name} (${team.id})</option>`).join('')
+          : '<option value="" disabled>No unallocated active teams for this PS</option>';
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        teamsSelect.innerHTML = `<option value="" disabled>Error: ${errorMsg}</option>`;
+        console.error('Unallocated teams error details:', e);
+      }
+    }
+
+    async function addAllocation(event) {
+      event.preventDefault();
+      const form = event.target;
+      const emails = Array.from(form.emails.selectedOptions).map(option => option.value.toLowerCase());
+      const teamIds = Array.from(form.teams.selectedOptions).map(option => option.value);
+      const roleType = form.role_type.value;
+      if (emails.length > 3) {
+        alert('Maximum 3 emails allowed');
+        return;
+      }
+      if (teamIds.length === 0) {
+        alert('At least one team must be selected');
+        return;
+      }
+      if (!['Judge', 'Mentor', 'Judge + Mentor'].includes(roleType)) {
+        alert('Invalid role type selected');
+        return;
+      }
+      try {
+        const users = await getSheetData('Users!A:B');
+        if (!emails.every(e => users.slice(1).some(u => u[0]?.toLowerCase() === e && u[1] === 'judge'))) {
+          alert('Invalid email(s); must be judges from Users tab');
+          return;
+        }
+        await appendRow('Allocations', [form.round.value, form.ps.value, emails.join(','), teamIds.join(','), roleType]);
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'add_allocation', `${form.round.value}, ${form.ps.value}, Teams: ${teamIds.join(',')}, Role: ${roleType}`]);
+        localStorage.removeItem('allocations');
+        loadAdminAllocations();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to add allocation: ${errorMsg}`);
+        console.error('Add allocation error details:', e);
+      }
+    }
+
+    async function deleteAllocation(rowIndex, round, ps) {
+      try {
+        await updateCell(`Allocations!A${rowIndex}:E${rowIndex}`, '');
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'delete_allocation', `${round}, ${ps}`]);
+        localStorage.removeItem('allocations');
+        loadAdminAllocations();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to delete allocation: ${errorMsg}`);
+        console.error('Delete allocation error details:', e);
+      }
+    }
+
+    async function loadAdminParameters() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-parameters');
+      const content = document.getElementById('admin-parameters');
+      try {
+        const params = await getSheetData('Parameters!A:G');
+        localStorage.setItem('params', JSON.stringify(params));
+        let html = '<h2>Manage Parameters</h2><table><tr><th>Round</th><th>Params</th><th>Action</th></tr>';
+        if (params.length <= 1) {
+          html += '<tr><td colspan="3">No parameters defined</td></tr>';
+        } else {
+          params.slice(1).forEach((row, i) => {
+            html += `<tr><td>${row[0]}</td><td>${row.slice(1).filter(Boolean).join(', ')}</td><td><button onclick="deleteParameters(${i + 2}, '${row[0]}')">Delete</button></td></tr>`;
+          });
+        }
+        html += '</table>';
+        html += `
+          <form onsubmit="setParameters(event)">
+            <select name="round" required>
+              <option value="">Select Round</option>
+              <option value="Evaluation Round 1">Evaluation Round 1</option>
+              <option value="Evaluation Round 2">Evaluation Round 2</option>
+              <option value="Evaluation Round 3">Evaluation Round 3</option>
+              <option value="Final Evaluation Round 1">Final Evaluation Round 1</option>
+              <option value="Final Evaluation Round 2">Final Evaluation Round 2</option>
+            </select>
+            <input name="param1" placeholder="Parameter 1" required>
+            <input name="param2" placeholder="Parameter 2" required>
+            <input name="param3" placeholder="Parameter 3" required>
+            <input name="param4" placeholder="Parameter 4" required>
+            <input name="param5" placeholder="Parameter 5" required>
+            <input name="param6" placeholder="Parameter 6">
+            <button type="submit">Set</button>
+          </form>
+        `;
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load parameters: ${errorMsg}</p>`;
+        console.error('Parameters error details:', e);
+      }
+    }
+
+    async function setParameters(event) {
+      event.preventDefault();
+      const form = event.target;
+      const round = form.round.value;
+      const params = [
+        form.param1.value,
+        form.param2.value,
+        form.param3.value,
+        form.param4.value,
+        form.param5.value,
+        form.param6.value
+      ].filter(Boolean);
+      if (params.length < 2) {
+        alert('At least 2 parameters are required');
+        return;
+      }
+      try {
+        await appendRow('Parameters', [round, ...params]);
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'set_parameters', round]);
+        localStorage.removeItem('params');
+        loadAdminParameters();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to set parameters: ${errorMsg}`);
+        console.error('Set parameters error details:', e);
+      }
+    }
+
+    async function deleteParameters(rowIndex, round) {
+      try {
+        await updateCell(`Parameters!A${rowIndex}:G${rowIndex}`, '');
+        await appendRow('Audit', [new Date().toISOString(), user.email, 'delete_parameters', round]);
+        localStorage.removeItem('params');
+        loadAdminParameters();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to delete parameters: ${errorMsg}`);
+        console.error('Delete parameters error details:', e);
+      }
+    }
+
+    async function loadAdminRounds() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-rounds');
+      const content = document.getElementById('admin-rounds');
+      try {
+        const rounds = await getSheetData('RoundStatus!A:D');
+        localStorage.setItem('rounds', JSON.stringify(rounds));
+        let html = '<h2>Manage Rounds</h2><table><tr><th>Name</th><th>Status</th><th>Start Date</th><th>End Date</th><th>Action</th></tr>';
+        if (rounds.length <= 1) {
+          html += '<tr><td colspan="5">No rounds defined</td></tr>';
+        } else {
+          rounds.slice(1).forEach((row, i) => {
+            html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3]}</td>
+              <td><button onclick="updateRoundStatus(${i + 2}, '${row[0]}', '${row[1]}')">${row[1] === 'open' ? 'Close' : 'Open'}</button></td></tr>`;
+          });
+        }
+        html += '</table>';
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load rounds: ${errorMsg}</p>`;
+        console.error('Rounds error details:', e);
+      }
+    }
+
+    async function updateRoundStatus(rowIndex, round, currentStatus) {
+      try {
+        const newStatus = currentStatus === 'open' ? 'closed' : 'open';
+        await updateCell(`RoundStatus!B${rowIndex}`, newStatus);
+        await appendRow('Audit', [new Date().toISOString(), user.email, `set_round_${newStatus}`, round]);
+        localStorage.removeItem('rounds');
+        loadAdminRounds();
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        alert(`Failed to update round status: ${errorMsg}`);
+        console.error('Round status error details:', e);
+      }
+    }
+
+    async function loadAdminConsolidated() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-consolidated');
+      const content = document.getElementById('admin-consolidated');
+      try {
+        const data = await getSheetData('Consolidated!A:I');
+        let html = '<h2>Consolidated Scores</h2><table><tr><th>Team ID</th><th>PS</th><th>R1</th><th>R2</th><th>R3</th><th>FR1</th><th>FR2</th><th>Total</th><th>Rank</th></tr>';
+        if (data.length <= 1) {
+          html += '<tr><td colspan="9">No consolidated data</td></tr>';
+        } else {
+          data.slice(1).forEach(row => {
+            html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2] || '-'}</td><td>${row[3] || '-'}</td><td>${row[4] || '-'}</td><td>${row[5] || '-'}</td><td>${row[6] || '-'}</td><td>${row[7] || '-'}</td><td>${row[8] || '-'}</td></tr>`;
+          });
+        }
+        html += '</table>';
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load consolidated data: ${errorMsg}</p>`;
+        console.error('Consolidated error details:', e);
+      }
+    }
+
+    async function loadAdminAnalytics() {
+      if (user?.role !== 'admin') return alert('Access denied');
+      showSection('admin-analytics');
+      const content = document.getElementById('admin-analytics');
+      try {
+        const data = await getSheetData('Analytics!A:F');
+        let html = '<h2>Analytics</h2><table><tr><th>Round</th><th>PS</th><th>Teams</th><th>Evaluated</th><th>% Completion</th><th>Avg Score</th></tr>';
+        if (data.length <= 1) {
+          html += '<tr><td colspan="6">No analytics data</td></tr>';
+        } else {
+          data.slice(1).forEach(row => {
+            html += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2] || '-'}</td><td>${row[3] || '-'}</td><td>${row[4] || '-'}</td><td>${row[5] || '-'}</td></tr>`;
+          });
+        }
+        html += '</table>';
+        content.innerHTML = html;
+      } catch (e) {
+        const errorMsg = e.message || 'Unknown error';
+        content.innerHTML += `<p class="error">Failed to load analytics: ${errorMsg}</p>`;
+        console.error('Analytics error details:', e);
+      }
+    }
+  </script>
+</body>
+</html>
